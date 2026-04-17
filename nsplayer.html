@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Power Study - nS Player</title>
+  <link rel="icon" href="https://i.ibb.co/yFbJ5R7n/image.png" />
+  <!-- Shaka Player (DASH / HLS / ClearKey / Widevine) -->
+  <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.11.11/dist/shaka-player.compiled.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --panel: #111118;
+      --panel-2: #1a1a24;
+      --accent: #00FFA3;
+      --accent-2: #ff3b8b;
+      --text: #f5f5f5;
+      --muted: #9aa0a6;
+      --border: #2a2a38;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 20% 0%, #1a1a2e 0%, #0a0a0a 60%);
+      font-family: 'Poppins', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 20px;
+      background: linear-gradient(90deg, #1a0033, #3b0044, #0a0a0a);
+      box-shadow: 0 2px 10px rgba(0,0,0,.5);
+    }
+    header .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header img {
+      width: 36px; height: 36px; border-radius: 999px; border: 2px solid #fff;
+    }
+    header h1 {
+      margin: 0; font-size: 18px; letter-spacing: .5px;
+    }
+    header .tag {
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 16px;
+    }
+    .video-wrap {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 0 24px rgba(0, 255, 163, .08);
+    }
+    video {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      display: block;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      color: var(--muted);
+      pointer-events: none;
+      text-align: center;
+      padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--accent);
+      letter-spacing: .5px;
+      text-transform: uppercase;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+    textarea, input[type="text"] {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      resize: vertical;
+    }
+    textarea { min-height: 110px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button {
+      background: linear-gradient(135deg, var(--accent), #00c585);
+      color: #001a11;
+      border: 0;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: .3px;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:hover { filter: brightness(1.1); }
+    .kv { display: grid; grid-template-columns: 180px 1fr; gap: 4px 12px; font-size: 12px; }
+    .kv div:nth-child(odd) { color: var(--muted); }
+    .kv div:nth-child(even) { word-break: break-all; font-family: ui-monospace, monospace; }
+    .status {
+      font-size: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      min-height: 34px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .status.ok { border-color: #1a7f4f; color: #8cffcd; }
+    .status.err { border-color: #8b1a1a; color: #ff9a9a; }
+    .note {
+      font-size: 11px; color: var(--muted); line-height: 1.5;
+    }
+    details { font-size: 12px; color: var(--muted); }
+    details summary { cursor: pointer; color: var(--text); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <img src="https://i.ibb.co/v4JLWVmw/IMG-20250510-161054-042.jpg" alt="logo" />
+      <h1>Power Study · nS Player</h1>
+    </div>
+    <span class="tag">DASH · HLS · ClearKey</span>
+  </header>
+
+  <main>
+    <div class="video-wrap">
+      <video id="video" controls playsinline poster="https://i.ibb.co/v4JLWVmw/IMG-20250510-161054-042.jpg"></video>
+      <div id="overlay" class="overlay">
+        <div>Paste an nS Player URL below and press <b>Play</b>.</div>
+        <div style="font-size:11px">Supports <code>.mpd</code> (DASH), <code>.m3u8</code> (HLS), and ClearKey DRM.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Source URL</h2>
+      <label for="urlInput">Full URL (nS Player format with <code>|cookie=...&amp;User-agent=...&amp;drmScheme=clearkey&amp;drmLicense=KID:KEY</code>)</label>
+      <textarea id="urlInput" spellcheck="false" placeholder="https://example.com/stream.mpd?|drmScheme=clearkey&drmLicense=KID:KEY"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button id="playBtn">Play</button>
+        <button id="stopBtn" class="secondary">Stop</button>
+        <button id="sampleBtn" class="secondary" title="Fill the Hotstar sample URL">Load Sample</button>
+      </div>
+      <div id="status" class="status" style="margin-top:10px">Idle.</div>
+    </div>
+
+    <div class="panel">
+      <h2>Parsed Parameters</h2>
+      <div id="parsed" class="kv">
+        <div>Manifest URL</div><div>—</div>
+        <div>DRM Scheme</div><div>—</div>
+        <div>ClearKey KID</div><div>—</div>
+        <div>ClearKey Key</div><div>—</div>
+        <div>User-Agent</div><div>—</div>
+        <div>Referer</div><div>—</div>
+        <div>Origin</div><div>—</div>
+        <div>Cookie</div><div>—</div>
+      </div>
+      <details style="margin-top:10px">
+        <summary>About custom headers in the browser</summary>
+        <p class="note">
+          Browsers block pages from setting the <code>User-Agent</code>, <code>Referer</code>, <code>Origin</code>,
+          and <code>Cookie</code> request headers from JavaScript (they are "forbidden headers" per the Fetch spec).
+          This player still applies them via Shaka's request filter where the browser allows it, but some/all of
+          these headers may be silently ignored in a normal browser tab. Native apps (e.g. nS Player on Android)
+          don't have this restriction. If the manifest host enforces those headers or CORS, playback may fail in a
+          pure browser; in that case use a CORS-free environment (a WebView with header overrides, a proxy, or the
+          native nS Player app).
+        </p>
+      </details>
+    </div>
+
+    <div class="panel">
+      <h2>URL Query Shortcut</h2>
+      <p class="note">
+        You can also auto-load a URL by opening
+        <code>nsplayer.html?url=&lt;URL-ENCODED-nS-Player-URL&gt;</code>. Example:
+        <code>nsplayer.html?url=https%3A%2F%2F...mpd%3F%7CdrmScheme%3Dclearkey%26drmLicense%3DKID%3AKEY</code>.
+      </p>
+    </div>
+  </main>
+
+  <script>
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const video = $('video');
+    const overlay = $('overlay');
+    const statusEl = $('status');
+    const parsedEl = $('parsed');
+    const urlInput = $('urlInput');
+
+    // Sample URL from the original request
+    const SAMPLE_URL = 'https://livetv.hotstar.com/mp1/gec-india-1540065788/fa6a4f0005ef4f90ab24484d165b0aaf/index.mpd?%7Ccookie=hdntl=exp=1776414988~acl=%2F*~id=405d4f82d8f424f46f5db9415ae6c1cb~data=hdntl~hmac=785ac7621b4159c423ecfe148e656e5acf48e75fcab0470702e8336d8ea14ff8&User-agent=Hotstar;in.startv.hotstar/25.02.24.8.11169%20(Android/15)&origin=https://www.hotstar.com&Referer=https://www.hotstar.com/&drmScheme=clearkey&drmLicense=81872faa1d6b45fa9045cdeb2e310000:9b88168e61274587a471962c46b94675';
+
+    let player = null;
+
+    function setStatus(msg, kind) {
+      statusEl.textContent = msg;
+      statusEl.classList.remove('ok', 'err');
+      if (kind === 'ok') statusEl.classList.add('ok');
+      if (kind === 'err') statusEl.classList.add('err');
+    }
+
+    function fillParsed(info) {
+      const rows = [
+        ['Manifest URL', info.manifestUrl || '—'],
+        ['DRM Scheme', info.params.drmScheme || '—'],
+        ['ClearKey KID', info.clearKey.kid || '—'],
+        ['ClearKey Key', info.clearKey.key || '—'],
+        ['User-Agent', info.params['user-agent'] || '—'],
+        ['Referer', info.params['referer'] || '—'],
+        ['Origin', info.params['origin'] || '—'],
+        ['Cookie', info.params['cookie'] || '—'],
+      ];
+      parsedEl.innerHTML = rows
+        .map(([k, v]) => `<div>${k}</div><div>${escapeHtml(String(v))}</div>`)
+        .join('');
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    /**
+     * Parse an nS-Player-style URL. The config is appended after a `|`
+     * (literal or URL-encoded as %7C) as `key=value&key2=value2`.
+     * The manifest URL is everything to the left of the first `|`.
+     */
+    function parseNsUrl(raw) {
+      if (!raw) throw new Error('URL is empty');
+      let s = raw.trim();
+      // Normalise encoded pipe so splitting works
+      const pipeIdx = (() => {
+        const a = s.indexOf('|');
+        const b = s.indexOf('%7C');
+        const c = s.indexOf('%7c');
+        const candidates = [a, b, c].filter((i) => i >= 0);
+        return candidates.length ? Math.min(...candidates) : -1;
+      })();
+
+      let manifestPart = s;
+      let paramsPart = '';
+      if (pipeIdx >= 0) {
+        manifestPart = s.slice(0, pipeIdx);
+        // Skip the pipe marker (|, %7C, or %7c)
+        if (s[pipeIdx] === '|') paramsPart = s.slice(pipeIdx + 1);
+        else paramsPart = s.slice(pipeIdx + 3);
+      }
+
+      // If the manifest part ended with `?` (because the pipe started the query)
+      // drop the trailing `?` to produce a clean URL.
+      if (manifestPart.endsWith('?')) manifestPart = manifestPart.slice(0, -1);
+      // Or trailing `?&`
+      if (manifestPart.endsWith('?&')) manifestPart = manifestPart.slice(0, -2);
+
+      const params = {};
+      if (paramsPart) {
+        // Params are &-delimited but values may themselves contain `=` characters.
+        // We split on `&` only where the next token looks like `key=`.
+        // Simple approach: split on `&` then rejoin values that contain embedded `=`.
+        const rawPairs = paramsPart.split('&');
+        for (const pair of rawPairs) {
+          const eq = pair.indexOf('=');
+          if (eq < 0) continue;
+          const k = pair.slice(0, eq).trim().toLowerCase();
+          let v = pair.slice(eq + 1);
+          try { v = decodeURIComponent(v); } catch (_) { /* leave as-is */ }
+          if (params[k] === undefined) params[k] = v;
+          else params[k] += '&' + pair.slice(eq + 1); // append in case caller used & inside value
+        }
+      }
+
+      // Extract ClearKey info
+      const clearKey = { kid: '', key: '' };
+      if ((params.drmscheme || '').toLowerCase() === 'clearkey' && params.drmlicense) {
+        const parts = params.drmlicense.split(':');
+        if (parts.length >= 2) {
+          clearKey.kid = parts[0].trim().toLowerCase().replace(/-/g, '');
+          clearKey.key = parts[1].trim().toLowerCase().replace(/-/g, '');
+        }
+      }
+
+      return {
+        manifestUrl: manifestPart,
+        paramsPart,
+        params: {
+          'cookie': params.cookie || '',
+          'user-agent': params['user-agent'] || params.useragent || '',
+          'referer': params.referer || params.referrer || '',
+          'origin': params.origin || '',
+          'drmScheme': params.drmscheme || '',
+          'drmLicense': params.drmlicense || '',
+        },
+        clearKey,
+      };
+    }
+
+    async function destroyPlayer() {
+      if (player) {
+        try { await player.destroy(); } catch (_) {}
+        player = null;
+      }
+    }
+
+    function installHeaderFilter(p, info) {
+      const headersToTry = {};
+      if (info.params['user-agent']) headersToTry['User-Agent'] = info.params['user-agent'];
+      if (info.params['referer']) headersToTry['Referer'] = info.params['referer'];
+      if (info.params['origin']) headersToTry['Origin'] = info.params['origin'];
+      if (info.params['cookie']) headersToTry['Cookie'] = info.params['cookie'];
+
+      if (!Object.keys(headersToTry).length) return;
+
+      p.getNetworkingEngine().registerRequestFilter((type, request /*, context */) => {
+        request.allowCrossSiteCredentials = true;
+        Object.assign(request.headers, headersToTry);
+      });
+    }
+
+    async function play(rawUrl) {
+      overlay.classList.add('hidden');
+      setStatus('Parsing URL…');
+
+      let info;
+      try {
+        info = parseNsUrl(rawUrl);
+      } catch (e) {
+        setStatus('Parse error: ' + e.message, 'err');
+        return;
+      }
+      fillParsed(info);
+
+      if (!info.manifestUrl) {
+        setStatus('No manifest URL found in input.', 'err');
+        return;
+      }
+
+      if (!window.shaka || !shaka.Player) {
+        setStatus('Shaka Player failed to load from CDN.', 'err');
+        return;
+      }
+
+      shaka.polyfill.installAll();
+      if (!shaka.Player.isBrowserSupported()) {
+        setStatus('This browser does not support the required media features.', 'err');
+        return;
+      }
+
+      await destroyPlayer();
+      player = new shaka.Player(video);
+
+      const config = {
+        streaming: {
+          bufferingGoal: 30,
+          rebufferingGoal: 2,
+          bufferBehind: 30,
+          retryParameters: { maxAttempts: 4 },
+        },
+        manifest: {
+          retryParameters: { maxAttempts: 4 },
+        },
+      };
+
+      if (info.clearKey.kid && info.clearKey.key) {
+        config.drm = {
+          clearKeys: {
+            [info.clearKey.kid]: info.clearKey.key,
+          },
+        };
+      }
+
+      try {
+        player.configure(config);
+      } catch (e) {
+        setStatus('Shaka configure error: ' + (e.message || e), 'err');
+        return;
+      }
+
+      installHeaderFilter(player, info);
+
+      player.addEventListener('error', (ev) => {
+        const err = ev.detail || ev;
+        setStatus('Playback error: ' + formatShakaError(err), 'err');
+      });
+
+      setStatus('Loading manifest…');
+      try {
+        await player.load(info.manifestUrl);
+        setStatus('Playing: ' + info.manifestUrl, 'ok');
+        try { await video.play(); } catch (_) { /* user gesture required, ignore */ }
+      } catch (e) {
+        setStatus('Load failed: ' + formatShakaError(e), 'err');
+      }
+    }
+
+    function formatShakaError(err) {
+      if (!err) return 'unknown error';
+      if (err.code !== undefined) {
+        return `Shaka code ${err.code} (category ${err.category}) — ${JSON.stringify(err.data || [])}`;
+      }
+      if (err.message) return err.message;
+      try { return JSON.stringify(err); } catch (_) { return String(err); }
+    }
+
+    // Wire up buttons
+    $('playBtn').addEventListener('click', () => play(urlInput.value));
+    $('stopBtn').addEventListener('click', async () => {
+      await destroyPlayer();
+      video.removeAttribute('src');
+      video.load();
+      overlay.classList.remove('hidden');
+      setStatus('Stopped.');
+    });
+    $('sampleBtn').addEventListener('click', () => {
+      urlInput.value = SAMPLE_URL;
+      setStatus('Sample URL loaded. Click Play to start.');
+    });
+
+    // Auto-load from `?url=` query param
+    (function bootstrap() {
+      const q = new URLSearchParams(location.search);
+      const autoUrl = q.get('url');
+      if (autoUrl) {
+        urlInput.value = autoUrl;
+        play(autoUrl);
+      }
+    })();
+  </script>
+</body>
+</html>
